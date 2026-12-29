@@ -52,8 +52,8 @@ async function open(path, before = '') {
   const page = {
     send: (method, params) => send(method, params, sessionId),
     async run(code) { const r = await page.send('Runtime.evaluate', { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; },
-    async click(selector) {
-      const at = await page.run(`const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 };`);
+    async click(selector) { // waits until nothing is in the way, because the score card ignores clicks for its first moment
+      const at = await until(`${selector} to be clickable`, () => page.run(`const el = document.querySelector(${JSON.stringify(selector)}), r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return el.contains(document.elementFromPoint(x, y)) && { x, y };`), 5000);
       for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, ...at, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 });
     },
     async shot(name) { if (shots) writeFileSync(join(shots, `${name}.png`), Buffer.from((await page.send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); },
@@ -83,8 +83,8 @@ const wholeRun = async (page, skill, start) => { await page.run(HAND(skill)); aw
 
 const STATE = "const r = m.booth.run; return { screen: m.booth.screen, live: r.live, stopped: r.stopped, active: r.active, tick: r.sim.tick, over: r.sim.over, stillFor: Math.round(performance.now() - r.moved), lastFrame: Math.round(performance.now() - r.last), focus: document.hasFocus(), hidden: document.hidden };";
 async function walkAway(game, start) {
-  await game.click(start);
-  try { await until('a new run', () => game.run(`return m.booth.run.live && m.booth.run.sim.tick > 60;`)); } catch (e) { console.error('The game was in this state:', await game.run(STATE)); throw e; }
+  await game.run(`window.before = m.booth.run;`); await game.click(start);
+  try { await until('a new run', () => game.run(`const r = m.booth.run; return r !== window.before && r.live && !r.stopped && r.sim.tick > 60;`)); } catch (e) { console.error('The game was in this state:', await game.run(STATE)); throw e; }
   // Playing this run's own inputs again from zero must give its exact score, so nothing came over from the last player.
   const [now, again] = await game.run(`const { replay, BYTES } = await import('/js/sim.js'), { sim, log } = m.booth.run, copy = replay(sim.seed, log.slice(0, sim.tick * BYTES)); return [sim, copy].map((s) => [s.tick, s.score, s.kills, s.streak]);`);
   assert.deepEqual(now, again, 'the next player starts from nothing');
@@ -106,14 +106,14 @@ const checks = {
     const one = await game.run(`const r = m.store.board(); return { runs: r.length, score: r[0].score, shown: document.querySelector('#final').textContent, seed: r[0].seed, report: r[0].report, locked: !!document.pointerLockElement };`);
     assert.equal(one.runs, 1); assert.equal(one.shown, one.score.toLocaleString('en-US')); assert.equal(one.locked, false, 'the mouse is given back');
     assert.equal(await game.run(`const { replay } = await import('/js/sim.js'), b = m.store.best(); return replay(b.seed, b.log).score;`), one.score, 'the recording gives the same score');
-    const old = await game.run(`return m.store.board()[0].name;`); await sleep(400); await game.click('#rename'); assert.notEqual(await game.run(`return m.store.board()[0].name;`), old, 'a new name is saved');
+    const old = await game.run(`return m.store.board()[0].name;`); await game.click('#rename'); assert.notEqual(await game.run(`return m.store.board()[0].name;`), old, 'a new name is saved');
     await until('the idle screen by itself', () => game.run(`return m.booth.screen === 'attract';`), 15000); assert.match(await game.run(`return document.querySelector('#playing').textContent;`), /best run/); await sleep(1500); await game.shot('8-idle-best');
 
     await wholeRun(game, 1.2, '.big'); await sleep(300); await game.shot('9-second-score');
     const two = await game.run(`return { n: m.store.board().length, pots: m.world.pots.size };`); assert.equal(two.n, 2);
     await until('the second screen', () => board.run(`return document.querySelectorAll('#podium li').length === 2;`), 5000);
 
-    await sleep(400); await walkAway(game, '#again');
+    await walkAway(game, '#again');
     assert.equal(await game.run(`return m.store.board().length;`), 2, 'a run somebody left is not saved');
 
     // A whole day of made-up scores, only in this throwaway profile, to see a full board.
