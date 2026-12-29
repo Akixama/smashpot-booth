@@ -1,0 +1,24 @@
+@font-face { font-family: 'Bricolage Grotesque'; src: url('../vendor/fonts/bricolage-grotesque.woff2') format('woff2'); font-weight: 200 800; font-display: block; }
+:root {
+  --ink: #0c1817; --up: #142523; --up2: #1c312e; --line: rgba(230, 245, 238, .12); --text: #f1f6f0; --mid: #a9bdb5;
+  --clay: #ff8a4c; --clay-ink: #26100a; --gold: #ffc53d; --glaze: #1d8580; --bad: #ff7d6e; --ease: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { height: 100%; background: var(--ink); color: var(--text); font: 400 18px/1.45 'Bricolage Grotesque', system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; color-scheme: dark; }
+body { margin: 0; min-height: 100%; }
+h1, h2, p, dl, dd, ol { margin: 0; padding: 0; }
+ol { list-style: none; }
+h1 { line-height: .95; font-weight: 600; letter-spacing: -.035em; }
+h2 { font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
+.pot { flex: none; display: block; }
+:focus-visible { outline: 2px solid var(--clay); outline-offset: 3px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 52px; padding: 0 24px; border: 1px solid var(--line); border-radius: 6px; background: var(--up2); color: var(--text); font: 600 18px/1 'Bricolage Grotesque', system-ui, sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color .15s, transform .1s; }
+.btn:hover { background: #284440; }
+.btn:active { transform: translateY(2px); }
+.btn.main { background: var(--clay); color: var(--clay-ink); border: 0; box-shadow: inset 0 -4px 0 rgba(120, 40, 10, .35); }
+.btn.main:hover { background: #ff9d68; }
+.btn.small { height: 40px; padding: 0 16px; font-size: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.bar { height: 6px; background: rgba(8, 20, 20, .55); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #fff; transform-origin: left; }

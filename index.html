@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smashpot</title>
+<meta name="description" content="A 90-second aim trainer for event booths. Just the mouse.">
+<link rel="icon" href="icon.svg"><link rel="preload" href="vendor/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/game.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<main id="attract">
+  <div class="title"><h1>Smashpot</h1><p>90 seconds. Three aim tests. Just the mouse.</p><button class="btn main big">Click to play</button><p id="problem" role="alert"></p></div>
+  <section id="tops" hidden><h2>Today’s best</h2><ol id="top"></ol></section>
+  <p id="playing"></p>
+</main>
+
+<div id="game" hidden>
+  <div id="struck"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div><div id="points"></div>
+  <div class="h-left"><div id="score">0</div><div id="mult"></div><div class="bar" id="streak"><i></i></div></div>
+  <div id="time">1:30</div><ol id="stages"></ol>
+  <div id="tool"><b></b><span></span></div><div id="lost"></div><div id="count"></div>
+  <div id="paused" hidden><div><h2>Paused</h2><p>Click to carry on</p></div></div>
+</div>
+
+<main id="result" hidden>
+  <div class="card">
+    <p id="where"></p><p id="final"></p>
+    <div id="you"><span id="pot"></span><div><p>On the board as</p><b id="name"></b></div><button class="btn" id="rename">Another name</button></div>
+    <dl id="aim"></dl>
+    <div class="row"><button class="btn main" id="again">Play again</button><button class="btn" id="done">Done</button><div class="bar" id="back"><i></i></div></div>
+  </div>
+</main>
+
+<main id="broken" hidden><h1>This browser can’t draw 3D</h1><p>Turn on hardware acceleration in its settings, then reload.</p></main>
+</body>
+</html>
