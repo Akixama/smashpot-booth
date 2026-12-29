@@ -85,7 +85,9 @@ const STATE = "const r = m.booth.run; return { screen: m.booth.screen, live: r.l
 async function walkAway(game, start) {
   await game.click(start);
   try { await until('a new run', () => game.run(`return m.booth.run.live && m.booth.run.sim.tick > 60;`)); } catch (e) { console.error('The game was in this state:', await game.run(STATE)); throw e; }
-  assert.ok(await game.run(`return m.booth.run.sim.score < 3000;`), 'the next player starts from nothing');
+  // Playing this run's own inputs again from zero must give its exact score, so nothing came over from the last player.
+  const [now, again] = await game.run(`const { replay, BYTES } = await import('/js/sim.js'), { sim, log } = m.booth.run, copy = replay(sim.seed, log.slice(0, sim.tick * BYTES)); return [sim, copy].map((s) => [s.tick, s.score, s.kills, s.streak]);`);
+  assert.deepEqual(now, again, 'the next player starts from nothing');
   await game.run(`clearInterval(window.hand);`);
   try { await until('the idle screen after somebody walks away', () => game.run(`return m.booth.screen === 'attract';`), 15000); } catch (e) { console.error('The game was in this state:', await game.run(STATE)); throw e; }
 }
