@@ -4,6 +4,7 @@
 
 Akixama chose the game, decided what this edition should be, and directs and reviews the work. Claude Code, an AI coding
 agent, wrote most of the code and the tests under that direction. Commits it worked on carry its name as co-author.
+Junie, the JetBrains agent, planned and wrote the live race against today's best run.
 
 This edition grew out of Smashpot, a full first-person shooter by the same author from December 2026. The look, the 3D
 drawing code and the idea of a repeatable game core come from there. The three aim tests, the mouse-only controls, the
@@ -27,6 +28,8 @@ booth loop, the second screen, the staff page, the aim report and the browser te
 7. **Keep the data private.** The licence forbids sharing the data or anything made from it. The tool that reads it runs
    on
    the player's own computer, writes to a folder git ignores and prints only totals. The tests use a tiny made-up match.
+8. **Give everybody a rival.** Junie built a live race against today's best run, in both games.
+   [How Junie built it](junie.md) has the plan, the failed test and what the review changed.
 
 ## What testing caught
 
@@ -44,10 +47,14 @@ booth loop, the second screen, the staff page, the aim report and the browser te
 
 ## JetBrains tools
 
+WebStorm 2026.3.2 with **Junie**: planned the live race, wrote it and its tests, ran the checks, and fixed what the review
+found. The whole story is in [How Junie built the live race](junie.md), and its plan is in `.junie/plans`.
+
 IntelliJ IDEA 2025.2.3 (Community Edition):
 
 - **Project setup.** The `.idea` and `.run` folders are in the repository. Open the folder in a JetBrains IDE and the
-  four run configurations are ready: start the booth, unit tests, play it in a browser, and 40 runs in a row.
+  six run configurations are ready: start the booth, unit tests, play each game in a browser, 40 runs in a row, and read
+  the match data.
   Third-party code is excluded, and the project has its own dictionary.
 - **Code inspection from the command line**, with grammar and spelling checks on, over the pages, settings and
   documents:

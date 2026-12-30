@@ -3,6 +3,9 @@
 Two quick aim games for event booths. They take one mouse and no explaining. When a run ends you get a score, a place on
 today's board, and four numbers about your aim.
 
+**[Play it in your browser](https://akixama.github.io/smashpot-booth/)**. You need a mouse. The online version uses made-up
+rounds.
+
 **Beat the pros** takes about a minute. It replays seven rounds that Cloud9 really won. Each pot stands for one kill: it
 pops up in time with the real round, a blue ring closes on it, and when the ring touches it the pro takes the shot.
 Smash
@@ -13,6 +16,10 @@ it first and the kill is yours.
 **Aim trainer** takes 90 seconds. Angry flower pots come at you in three tests: tracking, switching and flicks.
 
 ![A run of the aim trainer](docs/run.jpg)
+
+In both games you race today's best run. The game shows how far ahead or behind you are while you play.
+
+![Racing today's best run in a made-up round](docs/race.jpg)
 
 ## Start it
 
@@ -115,10 +122,12 @@ internet for anything.
 | `js/run.js`                  | One run: mouse in, 60 steps a second, picture out                         |
 | `js/main.js`                 | The booth loop: idle, run, score, idle                                    |
 | `js/store.js`                | Scores, days and the download                                             |
+| `js/race.js`                 | The live race against today's best run                                    |
 | `js/report.js`               | The aim numbers                                                           |
 | `js/board.js`, `js/staff.js` | The second screen and the staff page                                      |
 
 [How it was built](docs/how-it-was-built.md) says who did what, and with which tools.
+[How Junie built the live race](docs/junie.md) follows one feature from the first message to the last fix.
 
 ## Licence
 
