@@ -34,6 +34,7 @@ html, body { overflow: hidden; user-select: none; }
 @keyframes mark { 0% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0; transform: scale(.9); } }
 .h-left { position: absolute; left: 32px; top: 28px; }
 #score { font-size: 60px; line-height: 1; font-weight: 700; letter-spacing: -.01em; }
+#race { width: fit-content; margin-top: 6px; padding: 3px 8px; border-radius: 4px; background: rgba(8, 20, 20, .78); color: #fff; font-size: 24px; line-height: 1.15; font-weight: 700; text-shadow: 0 1px 2px #000; }
 #mult { height: 36px; font-size: 28px; line-height: 36px; font-weight: 700; color: var(--gold); }
 #streak { width: 150px; }
 #streak i { background: var(--gold); }
@@ -81,6 +82,7 @@ html, body { overflow: hidden; user-select: none; }
 @keyframes ready { from { pointer-events: none; } 99% { pointer-events: none; } } /* so frantic clicking at the end can't start another run */
 #where { font-size: 24px; color: var(--mid); }
 #final { font-size: clamp(72px, 11vw, 128px); line-height: 1; font-weight: 700; letter-spacing: -.015em; color: var(--clay); }
+#race-result { font-size: 24px; font-weight: 600; }
 #versus { font-size: 28px; font-weight: 600; }
 #you { display: flex; align-items: center; gap: 16px; margin-top: 20px; }
 #you p { color: var(--mid); line-height: 1.2; }

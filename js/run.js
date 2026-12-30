@@ -5,15 +5,15 @@ import { sfx } from './sound.js';
 
 const $ = (s) => document.querySelector(s), UNIT = Math.PI * 2 / 65536;
 const MAX_YAW = 18200; // 100 degrees either way: every pot is inside that, and nobody ends up facing the wall
-const COUNT = 3000, AWAY = 15000;
+const COUNT = 3000, AWAY = 15000, num = (n) => n.toLocaleString('en-US');
 const again = (el, name = 'go') => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
 const swing = (from, to) => ((to - from + 98304) % 65536 + 65536) % 65536 - 32768;
 let locked = false; // whether this browser has ever let us hold the mouse
 
 export class Run {
   // feed(sim, tick) gives [keys, yaw, pitch]. Leave it out for a person with a mouse.
-  constructor(world, { sim, feed = null, sens = 1, tell = null }, done) {
-    Object.assign(this, { world, feed, sens, tell, done, live: !feed, free: false, stopped: false });
+  constructor(world, { sim, feed = null, race = null, sens = 1, tell = null }, done) {
+    Object.assign(this, { world, feed, race, sens, tell, done, live: !feed, free: false, stopped: false });
     if (this.live) this.lock(); // first, because browsers only allow it for a moment after the click
     this.sim = sim; this.log = new Uint8Array(sim.length * BYTES); this.view = new DataView(this.log.buffer);
     this.yaw = 0; this.pitch = -600; this.fire = false; this.tap = false;
@@ -64,7 +64,7 @@ export class Run {
     this.clock += gap;
     const target = Math.floor(this.clock * TICK / 1000);
     while (this.sim.tick < target && !this.sim.over) this.step();
-    if (this.sim.over && !this.ended) { this.ended = true; if (this.live) sfx('win'); setTimeout(() => { if (!this.stopped) this.done({ sim: this.sim, log: this.log }); }, 900); }
+    if (this.sim.over && !this.ended) { this.ended = true; if (this.live) sfx('win'); setTimeout(() => { if (!this.stopped) this.done({ sim: this.sim, log: this.log, comparison: this.race?.comparison ?? null }); }, 900); }
   }
 
   step() {
@@ -73,6 +73,7 @@ export class Run {
     this.tap = false; packTick(this.view, n, keys, yaw, pitch);
     this.from.yaw = s.yaw; this.from.pitch = s.pitch; this.prev.clear(); for (const p of s.pots) this.prev.set(p.id, { x: p.x, y: p.y, z: p.z });
     s.step(keys, yaw, pitch);
+    this.race?.advance();
     for (const e of s.events) this.react(e);
     if (this.live && n % 12 === 0) this.tell?.({ score: s.score, left: Math.ceil((s.length - s.tick) / TICK) });
   }
@@ -110,6 +111,7 @@ export class Run {
 
   reset() {
     for (const id of ['#points', '#count', '#lost']) $(id).textContent = '';
+    $('#race').textContent = ''; $('#race').hidden = true;
     for (const id of ['#struck', '#lost', '#tool']) $(id).classList.remove('go');
     $('#cross').classList.remove('hit', 'crit'); $('#paused').hidden = $('#left').hidden = $('#right').hidden = true;
     this.parts = this.sim.parts; const duel = this.sim.rounds?.[0]; $('#duel').hidden = !duel; $('#them').textContent = duel?.team ?? '';
@@ -126,6 +128,11 @@ export class Run {
     if (!this.live) return;
     const left = Math.max(0, Math.ceil((s.length - s.tick) / TICK));
     this.set('#time', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`); this.set('#score', s.score.toLocaleString('en-US')); this.set('#mult', s.mult > 1 ? `x${s.mult}` : '');
+    if (this.race?.active) {
+      const difference = s.score - this.race.score;
+      this.set('#race', difference === 0 ? `Level with ${this.race.name}` : `${num(Math.abs(difference))} ${difference > 0 ? 'ahead of' : 'behind'} ${this.race.name}`);
+      $('#race').hidden = false;
+    } else { this.set('#race', ''); $('#race').hidden = true; }
     $('#streak i').style.transform = `scaleX(${s.streakLeft / STREAK_TICKS})`;
     this.bars.forEach((b, i) => { b.style.transform = `scaleX(${Math.max(0, Math.min(1, (s.tick - this.parts[i].from) / this.parts[i].ticks))})`; });
     if (s.rounds) this.edges(s, yaw);

@@ -92,7 +92,7 @@ being played and takes turns when nobody is. These are made-up test scores:
 ## Check it
 
 ```
-npm test                       # 38 unit tests
+npm test                       # 48 unit tests
 node tests/browser.mjs play    # plays the aim trainer in Edge or Chrome, with both screens open
 node tests/browser.mjs pros    # the same for Beat the pros
 node tests/browser.mjs soak    # 40 runs in a row, looking for leaks

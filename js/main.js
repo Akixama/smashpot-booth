@@ -4,6 +4,7 @@ import { Run } from './run.js';
 import { Demo } from './demo.js';
 import { Store } from './store.js';
 import { BYTES, readTick } from './sim.js';
+import { createRace, finalRaceText } from './race.js';
 import { MODES } from './modes.js';
 import { loadRounds } from './rounds.js';
 import { beats } from './report.js';
@@ -36,14 +37,17 @@ function attract(mode = booth.mode === 'pros' ? 'aim' : 'pros') {
 }
 
 function play(mode) {
-  const { sens, volume: level } = store.settings; booth.mode = mode; show('game');
-  start({ sim: fresh(mode), sens, tell: (now) => second.postMessage({ mode, ...now }) }, (end) => (end.left ? attract(mode) : result(end)));
+  const { sens, volume: level } = store.settings, sim = fresh(mode); let race = null;
+  try { race = createRace(mode, sim.seed, store.best(mode)); } catch (error) { console.error('Race turned off after race creation failed.', error); }
+  booth.mode = mode; show('game');
+  start({ sim, race, sens, tell: (now) => second.postMessage({ mode, ...now }) }, (end) => (end.left ? attract(mode) : result(end)));
   wake(); volume(level);
 }
 
-function result({ sim, log }) {
+function result({ sim, log, comparison }) {
   const { mode } = booth, { skills } = MODES[mode];
   booth.run.stop(); second.postMessage({ idle: true, mode });
+  $('#race-result').textContent = finalRaceText(sim.score, comparison); $('#race-result').hidden = !comparison;
   const aim = MODES[mode].report(sim); let saved = null, trouble = '';
   if (sim.score > 0) {
     const run = { mode, seed: sim.seed, name: newName(taken()), score: sim.score, kills: sim.kills, streak: sim.bestStreak, report: aim };

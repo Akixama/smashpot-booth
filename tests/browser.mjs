@@ -82,7 +82,26 @@ const HAND = (skill) => `
     if (!!k !== down) { down = !!k; document.dispatchEvent(new MouseEvent(down ? 'mousedown' : 'mouseup', { button: 0 })); }
   }, 8);`;
 const AIM = '[data-mode="aim"]', PROS = '[data-mode="pros"]';
-const wholeRun = async (page, skill, start) => { await page.run(HAND(skill)); await page.click(start); await until('the score', () => page.run(`return m.booth.screen === 'result';`)); };
+const wholeRun = async (page, skill, start, racing = false) => {
+  const mode = start === PROS ? 'pros' : 'aim', opponent = racing ? await page.run(`const b = m.store.best(${JSON.stringify(mode)}); return b && { name: b.name, score: b.score };`) : null;
+  await page.run(HAND(skill)); await page.click(start);
+  await until('the live comparison state', () => page.run(`const r = m.booth.run; return r.sim.tick > 700 && document.querySelector('#race').hidden === ${!racing};`));
+  if (racing) {
+    const layout = await page.run(`const race = document.querySelector('#race').getBoundingClientRect(), mult = document.querySelector('#mult').getBoundingClientRect(), streak = document.querySelector('#streak').getBoundingClientRect(); return { font: getComputedStyle(document.querySelector('#race')).fontSize, raceBottom: race.bottom, multTop: mult.top, multBottom: mult.bottom, streakTop: streak.top };`);
+    assert.equal(layout.font, '24px', 'the live comparison is large enough to read');
+    assert.ok(layout.raceBottom <= layout.multTop, 'the live comparison does not overlap the multiplier');
+    assert.ok(layout.multBottom <= layout.streakTop, 'the multiplier does not overlap the streak bar');
+    const before = await page.run(`return document.querySelector('#race').textContent;`);
+    await until('the live comparison to change', () => page.run(`return document.querySelector('#race').textContent !== ${JSON.stringify(before)};`));
+  }
+  await until('the score', () => page.run(`return m.booth.screen === 'result';`));
+  return opponent;
+};
+const raceResultText = (score, opponent) => score > opponent.score
+  ? `You beat ${opponent.name} by ${(score - opponent.score).toLocaleString('en-US')}`
+  : score < opponent.score
+    ? `${opponent.name} beat you by ${(opponent.score - score).toLocaleString('en-US')}`
+    : `Level with ${opponent.name}`;
 
 const STATE = "const r = m.booth.run; return { screen: m.booth.screen, live: r.live, stopped: r.stopped, active: r.active, tick: r.sim.tick, over: r.sim.over, stillFor: Math.round(performance.now() - r.moved), lastFrame: Math.round(performance.now() - r.last), focus: document.hasFocus(), hidden: document.hidden };";
 async function walkAway(game, start) {
@@ -97,23 +116,27 @@ async function walkAway(game, start) {
 
 const checks = {
   async play() {
-    const game = await open('/', FASTER(4)); await ready(game); await game.shot('1-idle-empty');
+    const game = await open('/', FASTER(4)); await ready(game); assert.equal(await game.run(`return document.querySelector('#race').hidden;`), true, 'the race is hidden while idle'); await game.shot('1-idle-empty');
     const board = await open('/board.html'); await sleep(500); await board.shot('2-board-empty');
     await game.run(HAND(0.6)); await game.click(AIM);
-    await until('stage 1', () => game.run(`return m.booth.screen === 'game' && m.booth.run.sim.tick > 700;`)); await game.shot('3-tracking');
+    await until('stage 1', () => game.run(`return m.booth.screen === 'game' && m.booth.run.sim.tick > 700;`)); assert.equal(await game.run(`return document.querySelector('#race').hidden;`), true, 'there is no comparison without a best'); await game.shot('3-tracking');
     assert.equal(await game.run(`return document.pointerLockElement?.id;`), 'stage', 'the game holds the mouse');
     assert.match(await board.run(`return document.querySelector('#now').textContent;`), /Playing now/); await board.shot('4-board-live');
     await until('stage 2', () => game.run(`return m.booth.run.sim.tick > 2500;`)); await game.shot('5-switching');
     await until('stage 3', () => game.run(`return m.booth.run.sim.tick > 4100;`)); await game.shot('6-flicks');
     await until('the score', () => game.run(`return m.booth.screen === 'result';`)); await sleep(300); await game.shot('7-score');
-    const one = await game.run(`const r = m.store.board(); return { runs: r.length, score: r[0].score, shown: document.querySelector('#final').textContent, seed: r[0].seed, report: r[0].report, locked: !!document.pointerLockElement };`);
+    const one = await game.run(`const r = m.store.board(); return { runs: r.length, score: r[0].score, shown: document.querySelector('#final').textContent, noRace: document.querySelector('#race-result').hidden, seed: r[0].seed, report: r[0].report, locked: !!document.pointerLockElement };`);
     assert.equal(one.runs, 1); assert.equal(one.shown, one.score.toLocaleString('en-US')); assert.equal(one.locked, false, 'the mouse is given back');
+    assert.equal(one.noRace, true, 'there is no result comparison without a prior best');
     assert.equal(await game.run(`const { replay } = await import('/js/sim.js'), b = m.store.best(); return replay(b.seed, b.log).score;`), one.score, 'the recording gives the same score');
     const old = await game.run(`return m.store.board()[0].name;`); await game.click('#rename'); assert.notEqual(await game.run(`return m.store.board()[0].name;`), old, 'a new name is saved');
-    await until('the idle screen by itself', () => game.run(`return m.booth.screen === 'attract';`), 15000); assert.match(await game.run(`return document.querySelector('#playing').textContent;`), /best run/); await sleep(1500); await game.shot('8-idle-best');
+    await until('the idle screen by itself', () => game.run(`return m.booth.screen === 'attract';`), 15000); assert.match(await game.run(`return document.querySelector('#playing').textContent;`), /best run/); assert.equal(await game.run(`return document.querySelector('#race').hidden;`), true, 'the race is hidden on idle after a run'); await sleep(1500); await game.shot('8-idle-best');
 
-    await wholeRun(game, 1.2, AIM); await sleep(300); await game.shot('9-second-score');
-    const two = await game.run(`return { n: m.store.board().length, pots: m.world.pots.size };`); assert.equal(two.n, 2);
+    const opponent = await wholeRun(game, 1.2, AIM, true); await sleep(300); await game.shot('9-second-score');
+    const two = await game.run(`return { n: m.store.board().length, pots: m.world.pots.size, score: m.store.board()[0].score, best: m.store.best('aim').score };`); assert.equal(two.n, 2);
+    assert.ok(two.best > opponent.score, 'the new run replaces the captured best');
+    const comparison = await game.run(`return { text: document.querySelector('#race-result').textContent, hidden: document.querySelector('#race-result').hidden };`), difference = Math.abs(two.score - opponent.score);
+    assert.equal(comparison.hidden, false); assert.equal(comparison.text, raceResultText(two.score, opponent)); assert.ok(comparison.text.includes(difference.toLocaleString('en-US')) || difference === 0);
     await until('the second screen', () => board.run(`return document.querySelectorAll('#podium li').length === 2;`), 5000);
 
     await walkAway(game, '#again');
@@ -130,20 +153,23 @@ const checks = {
     const game = await open('/', FASTER(4)); await ready(game); const board = await open('/board.html');
     const real = await game.run(`return m.pool.real;`); console.log(real ? 'With real rounds' : 'With made-up rounds'); assert.match(await game.run(`return document.querySelector('#rounds').textContent;`), real ? /really won/ : /made-up/);
     await game.shot('p1-idle'); await game.run(HAND(0.7)); await game.click(PROS);
-    await until('round 1', () => game.run(`return m.booth.screen === 'game' && m.booth.run.sim.tick > 45;`)); await until('a ring closing on the pot', () => game.run(`return m.world.aims.some((r) => r.visible) && m.booth.run.sim.pots.some((p) => p.due - m.booth.run.sim.tick < 50);`)); await game.shot('p2-round-1');
+    await until('round 1', () => game.run(`return m.booth.screen === 'game' && m.booth.run.sim.tick > 45;`)); assert.equal(await game.run(`return document.querySelector('#race').hidden;`), true, 'there is no pros comparison before a pros best exists'); await until('a ring closing on the pot', () => game.run(`return m.world.aims.some((r) => r.visible) && m.booth.run.sim.pots.some((p) => p.due - m.booth.run.sim.tick < 50);`)); await game.shot('p2-round-1');
     await until('the pro to take one', () => game.run(`return m.booth.run.sim.taken > 0 && m.booth.run.sim.kills > 0;`)); await game.shot('p3-taken');
     // Looking all the way to one side must show an arrow towards the pots on the other.
     assert.deepEqual(await game.run(`const r = m.booth.run, pot = { due: 1, hp: 1, x: 22, z: 20 }, see = (yaw) => { r.edges({ pots: [pot] }, yaw); return ['#left', '#right'].map((id) => !document.querySelector(id).hidden); }; return [see(16000), see(-16000), see(0)];`), [[false, true], [true, false], [false, false]], 'arrows point at pots you cannot see');
     assert.match(await board.run(`return document.querySelector('#game').textContent + document.querySelector('#now').textContent;`), /^Beat the pros.*Playing now/); await board.shot('p4-board-live');
     await until('round 5', () => game.run(`return m.booth.run.sim.at === 4 && m.booth.run.sim.stageTick > 170;`)); await game.shot('p5-round-5');
     await until('the score', () => game.run(`return m.booth.screen === 'result';`)); await sleep(300); await game.shot('p6-score');
-    const end = await game.run(`const { replay } = await import('/js/sim.js'), { Pros } = await import('/js/pros.js'), [r] = m.store.board('pros'), b = m.store.best('pros'), s = replay(b.seed, b.log, new Pros(b.seed, b.rounds)); return { runs: m.store.board('pros').length, aim: m.store.board('aim').length, score: r.score, again: s.score, kills: s.kills, taken: s.taken, pots: b.rounds.reduce((n, q) => n + q.kills.length, 0), versus: document.querySelector('#versus').textContent, report: r.report };`);
-    assert.equal(end.runs, 1); assert.equal(end.aim, 0, 'each game has its own board'); assert.equal(end.again, end.score, 'the recording gives the same score'); assert.equal(end.kills + end.taken, end.pots, 'every kill goes to somebody'); assert.ok(end.versus.includes(`You ${end.kills}, `));
+    const end = await game.run(`const { replay } = await import('/js/sim.js'), { Pros } = await import('/js/pros.js'), [r] = m.store.board('pros'), b = m.store.best('pros'), s = replay(b.seed, b.log, new Pros(b.seed, b.rounds)); return { runs: m.store.board('pros').length, aim: m.store.board('aim').length, score: r.score, again: s.score, kills: s.kills, taken: s.taken, pots: b.rounds.reduce((n, q) => n + q.kills.length, 0), versus: document.querySelector('#versus').textContent, noRace: document.querySelector('#race-result').hidden, report: r.report };`);
+    assert.equal(end.runs, 1); assert.equal(end.aim, 0, 'each game has its own board'); assert.equal(end.again, end.score, 'the recording gives the same score'); assert.equal(end.kills + end.taken, end.pots, 'every kill goes to somebody'); assert.ok(end.versus.includes(`You ${end.kills}, `)); assert.equal(end.noRace, true, 'there is no result comparison without a prior pros best');
     await until('the idle screen by itself', () => game.run(`return m.booth.screen === 'attract';`), 15000); assert.match(await game.run(`return document.querySelector('#playing').textContent;`), /best run of Beat the pros/);
-    await walkAway(game, PROS); assert.equal(await game.run(`return m.store.board('pros').length;`), 1, 'a run somebody left is not saved');
-    await wholeRun(game, 1, AIM); assert.deepEqual(await game.run(`return [m.store.board('pros').length, m.store.board('aim').length];`), [1, 1]);
+    const opponent = await wholeRun(game, 0.95, PROS, true), comparison = await game.run(`return { text: document.querySelector('#race-result').textContent, hidden: document.querySelector('#race-result').hidden };`), score = Number((await game.run(`return document.querySelector('#final').textContent;`)).replaceAll(',', '')), difference = Math.abs(score - opponent.score);
+    assert.equal(comparison.hidden, false); assert.equal(comparison.text, raceResultText(score, opponent)); assert.ok(comparison.text.includes(difference.toLocaleString('en-US')) || difference === 0);
+    await until('the idle screen after the comparison', () => game.run(`return m.booth.screen === 'attract';`), 15000);
+    await walkAway(game, PROS); assert.equal(await game.run(`return m.store.board('pros').length;`), 2, 'a run somebody left is not saved');
+    await wholeRun(game, 1, AIM); assert.deepEqual(await game.run(`return [m.store.board('pros').length, m.store.board('aim').length];`), [2, 1]);
     await until('the second screen to follow the game', () => board.run(`return document.querySelector('#game').textContent === 'Aim trainer';`), 5000); await until('the second screen to turn to the other game', () => board.run(`return document.querySelector('#game').textContent === 'Beat the pros';`), 20000);
-    const staff = await open('/staff.html'); await until('both games on the staff page', () => staff.run(`return document.querySelectorAll('#runs tr').length === 2 && document.querySelector('#data').textContent.length > 0;`)); await staff.shot('p7-staff');
+    const staff = await open('/staff.html'); await until('both games on the staff page', () => staff.run(`return document.querySelectorAll('#runs tr').length === 3 && document.querySelector('#data').textContent.length > 0;`)); await staff.shot('p7-staff');
     console.log(JSON.stringify(end));
   },
 
