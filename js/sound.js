@@ -21,6 +21,7 @@ const S = {
   smashBig() { hiss(0.7, 0.45, 'lowpass', 1300); tone(0.6, 0.4, 120, 34); for (let i = 0; i < 9; i++) tone(0.12, 0.2, 900 + Math.random() * 2300, 600, 'triangle', i * 0.035); },
   gold() { [988, 1319, 1568, 1976].forEach((f, i) => tone(0.2, 0.22, f, f, 'triangle', i * 0.07)); },
   struck() { tone(0.5, 0.2, 170, 60, 'sawtooth'); hiss(0.3, 0.12, 'lowpass', 700); },
+  taken() { tone(0.3, 0.16, 420, 180, 'square'); hiss(0.25, 0.12, 'highpass', 1200); },
   duck() { hiss(0.1, 0.12, 'bandpass', 600); }, aim() { tone(0.12, 0.5, 300, 620, 'triangle'); }, stage() { hiss(0.2, 0.08, 'bandpass', 1500, 2); tone(0.25, 0.5, 523, 523, 'triangle', 0.1); tone(0.25, 0.7, 784, 784, 'triangle', 0.22); },
   spit() { tone(0.16, 0.12, 500, 1000, 'square'); },
   wave() { tone(0.25, 0.5, 392, 392, 'triangle'); tone(0.25, 0.7, 587, 587, 'triangle', 0.13); }, beep() { tone(0.2, 0.1, 660, 660, 'square'); }, go() { tone(0.25, 0.35, 1320, 1320, 'square'); },

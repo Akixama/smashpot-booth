@@ -13,6 +13,18 @@ export const SKILLS = [
   { key: 'plant', name: 'Precision', unit: '%', more: true, about: 'Hits on the plant, not the pot' },
 ];
 
+export const PRO_SKILLS = [
+  { key: 'first', name: 'First', unit: '%', more: true, about: 'Kills you got before the pro' },
+  { key: 'ahead', name: 'Ahead by', unit: 'ms', more: true, about: 'How early those were' },
+  { key: 'flick', name: 'Flicks', unit: 'ms', more: false, about: 'From popping up to smashed' },
+  { key: 'plant', name: 'Precision', unit: '%', more: true, about: 'Hits on the plant, not the pot' },
+];
+
+export function proReport(sim) {
+  const { track, swap, ...both } = report(sim);
+  return { first: percent(sim.kills, sim.kills + sim.taken), ahead: sim.leads.length >= ENOUGH ? ms(middle(sim.leads)) : null, ...both };
+}
+
 export function report(sim) {
   const [rake] = sim.stages, hits = sim.stages.reduce((n, s) => n + s.hits, 0), plants = sim.stages.reduce((n, s) => n + s.plants, 0);
   return {

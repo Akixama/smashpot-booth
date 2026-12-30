@@ -21,6 +21,12 @@ booth loop, the second screen, the staff page, the aim report and the browser te
 4. **Test it in a real browser.** `tests/browser.mjs` opens Edge or Chrome, plays whole runs with mouse events, and
    checks both screens.
 5. **Look at it.** Every screen was checked by eye from pictures the browser test takes.
+6. **Add Beat the pros.** Aim trainers are common, and Cloud9 published real match data for this hackathon. So a second
+   game asks a question only that data can answer: could you have got there before the pro did? It reuses the same
+   repeatable core, so its best runs can be played back too.
+7. **Keep the data private.** The licence forbids sharing the data or anything made from it. The tool that reads it runs
+   on
+   the player's own computer, writes to a folder git ignores and prints only totals. The tests use a tiny made-up match.
 
 ## What testing caught
 
@@ -32,6 +38,8 @@ booth loop, the second screen, the staff page, the aim report and the browser te
 | The second screen cut off the lower places                    | Pictures of a full board                                                                | A new layout, and a test that every row can be seen                                   |
 | The idle-screen player kept shooting a wall                   | One day scored far lower than the others                                                | It now aims at the part of the pot it can see                                         |
 | The walk-away test failed now and then                        | The real mouse on the desk was leaking into the test browser                            | The test now ignores the real mouse. The game was right.                              |
+| Pots in Beat the pros were hard to find in time               | Pictures of a run                                                                       | A ring closes on each pot, and arrows point at pots off the screen                    |
+| Pots were still rising while the pro was already aiming       | A frozen picture of two shots on the way                                                | They come up three times faster in this game                                          |
 | On a very busy computer the browser refused to hold the mouse | The browser test, with several browsers open at once                                    | The game asks for the mouse before doing anything else, and asks again on every click |
 
 ## JetBrains tools

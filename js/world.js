@@ -88,6 +88,8 @@ export class World {
     this.scene.add(this.spineMesh);
     this.trails = [...Array(24)].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#ffe3a6', transparent: true, depthWrite: false })); m.visible = false; m.life = 0; this.scene.add(m); return m; });
     this.rings = [...Array(5)].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 4, 1), new THREE.MeshBasicMaterial({ color: '#ffb36b', transparent: true, side: THREE.DoubleSide, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.visible = false; m.life = 0; this.scene.add(m); return m; });
+    // The pro lining up a shot: a ring that closes on the pot, and touches it when they fire.
+    this.aims = [...Array(5)].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 40), new THREE.MeshBasicMaterial({ color: '#6fd0ff', transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); m.renderOrder = 5; m.visible = false; this.scene.add(m); return m; });
     const gl = r.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), chip = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     this.level = /Intel|UHD|Iris|Mali|Adreno/i.test(chip) ? 2 : 1; // laptop and phone graphics start lower
     this.slow = 0; this.shown = 0; this.smooth = 0; this.failed = [0, 0, 0, 0, 0]; this.tools(); this.time = 0; this.shake = 0; this.kick = 0; this.sway = [0, 0]; this.look = null;
@@ -179,12 +181,12 @@ export class World {
     return p;
   }
   dropPot(id) { const p = this.pots.get(id); if (p) { this.scene.remove(p); this.pots.delete(id); this.spare.push(p); } }
-  clear() { for (const id of [...this.pots.keys()]) this.dropPot(id); this.bits.length = 0; this.spineMesh.count = 0; for (const t of [...this.trails, ...this.rings]) { t.life = 0; t.visible = false; } this.look = null; this.shake = this.kick = 0; }
+  clear() { for (const id of [...this.pots.keys()]) this.dropPot(id); this.bits.length = 0; this.spineMesh.count = 0; for (const t of [...this.trails, ...this.rings, ...this.aims]) { t.life = 0; t.visible = false; } this.look = null; this.shake = this.kick = 0; }
 
   posePot(p, x, y, z, fx, fz, speed, dt) {
     const slow = p.type2 === 'urn' ? 5 : p.type2 === 'gold' ? 15 : 11;
     if (speed > 0.6) p.hop += dt * slow; else p.hop += (Math.ceil(p.hop / Math.PI) * Math.PI - p.hop) * Math.min(1, dt * 10);
-    const j = Math.abs(Math.sin(p.hop)); p.rise = Math.min(1, p.rise + dt * 2.2);
+    const j = Math.abs(Math.sin(p.hop)); p.rise = Math.min(1, p.rise + dt * (p.quick ? 7 : 2.2));
     const up = p.type2 === 'urn' ? 0.16 : 0.28, sq = 1 - (1 - j) * 0.12 * Math.min(1, speed);
     p.wind = Math.max(0, p.wind - dt); const w = p.wind > 0 ? 1 + Math.sin(p.wind * 60) * 0.05 : 1;
     p.position.set(x, y + j * up * Math.min(1, speed) - (1 - p.rise) * 1.4, z); p.rotation.set(0, Math.atan2(fx, fz), Math.sin(p.hop) * 0.09 * Math.min(1, speed));
@@ -200,10 +202,10 @@ export class World {
   puff(x, y, z, c, n, s = 3) { for (let i = 0; i < n; i++) this.bit(x, y, z, (Math.random() - 0.5) * s, Math.random() * s, (Math.random() - 0.5) * s, 0.04 + Math.random() * 0.06, c, 0.5 + Math.random() * 0.4); }
   ring(x, y, z, size) { const r = this.rings.find((q) => q.life <= 0); if (r) { r.position.set(x, y + 0.06, z); r.life = 0.4; r.size = size; r.visible = true; } }
 
-  trail(a, b, thick = 0.018) {
+  trail(a, b, thick = 0.018, colour = '#ffe3a6') {
     const t = this.trails.find((q) => q.life <= 0); if (!t) return;
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(b[0], b[1], b[2]), d = A.distanceTo(B); if (d < 1) return;
-    t.position.copy(A).lerp(B, 0.5); t.lookAt(B); t.scale.set(thick, thick, d); t.life = t.max = 0.09; t.visible = true;
+    t.position.copy(A).lerp(B, 0.5); t.lookAt(B); t.scale.set(thick, thick, d); t.material.color.set(colour); t.life = t.max = 0.09; t.visible = true;
   }
   muzzle() { this.camera.updateMatrixWorld(); return this.camera.localToWorld(new THREE.Vector3(0.17, -0.16, -0.75)).toArray(); }
 
@@ -213,11 +215,14 @@ export class World {
     for (const end of e.ends) { this.trail(from, end, e.tool === 2 ? 0.05 : 0.016); if (end[4]) this.puff(end[0], end[1], end[2], '#e8d6b0', e.tool === 1 ? 1 : 3); }
   }
 
+  // The pro was faster: their shot comes in over your shoulder.
+  taken(e) { this.trail([STAND.x + (e.x < STAND.x ? 5 : -5), STAND.y + 3, STAND.z - 1], [e.x, e.y + 0.5, e.z], 0.07, '#6fd0ff'); this.smash(e.type, e.x, e.y, e.z, 0.5); this.puff(e.x, e.y + 0.5, e.z, '#6fd0ff', 10, 4); }
+
   // Draws one frame of a run, part way between two steps.
   frame(sim, prev, a, dt, look) {
     const L = (p, q) => p + (q - p) * a, cam = this.camera, seen = new Set();
     for (const p of sim.pots) {
-      seen.add(p.id); const m = this.pot(p.id, p.type), o = prev.get(p.id) || p;
+      seen.add(p.id); const m = this.pot(p.id, p.type), o = prev.get(p.id) || p; m.quick = !!p.due; // against a pro there is no time to wait for it
       this.posePot(m, L(o.x, p.x), L(o.y, p.y), L(o.z, p.z), p.fx, p.fz, p.wake > 0 ? 0 : p.peek ? 1.5 : Math.hypot(p.vx, p.vz), dt);
     }
     for (const id of [...this.pots.keys()]) if (!seen.has(id)) this.dropPot(id);
@@ -234,6 +239,12 @@ export class World {
     cam.position.set(STAND.x, STAND.y + EYE + Math.sin(this.time * 1.4) * 0.012 * still, STAND.z);
     cam.rotation.set(look.pitch + this.kick * 0.012 * still + jolt(), look.yaw + jolt(), jolt());
     if (cam.fov !== 62) { cam.fov = 62; cam.updateProjectionMatrix(); }
+    const due = sim.pots.filter((p) => p.due && p.hp > 0);
+    this.aims.forEach((m, i) => {
+      const p = due[i]; m.visible = !!p; if (!p) return;
+      const left = Math.max(0, Math.min(1, (p.due - sim.tick - a) / p.lead)), far = Math.max(1, Math.hypot(p.x - STAND.x, p.z - STAND.z) / 12);
+      m.position.set(p.x, p.y + 0.6, p.z); m.quaternion.copy(cam.quaternion); m.scale.setScalar((0.5 + left * 1.3) * far); m.material.opacity = Math.min(1, (1 - left) * 6);
+    });
     const g = this.gun, change = Math.max(0, 1 - sim.stageTick / BREAK); // the new tool comes up from below
     g.position.set(0.24 + this.sway[0] * 0.035, -0.2 - this.sway[1] * 0.025 - change * 0.5, -0.72 + this.kick * 0.055);
     g.rotation.set(this.kick * 0.09 - change * 0.6, 0.04 + this.sway[0] * 0.07, change * 0.4);

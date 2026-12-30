@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "A 90-second aim trainer for event booths. Mouse only, works with no internet, live leaderboard on a second screen.",
+  "description": "Two quick aim games for event booths, one of them against real pro rounds. Mouse only, works with no internet, live leaderboard on a second screen.",
   "license": "MIT",
   "engines": { "node": ">=22" },
   "scripts": {

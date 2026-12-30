@@ -3,3 +3,9 @@ node_modules/
 .env
 .claude/
 RESEARCH.md
+
+# Cloud9's match data is licensed for this hackathon only and must never be committed, nor anything made from it
+stl-hackathon-2026-grid-starter/
+local/
+*.zst
+*.jsonl

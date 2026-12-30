@@ -1,5 +1,7 @@
 // Plays the real game in a real browser (Edge or Chrome, whichever is installed). No packages.
-//   node tests/browser.mjs play   one whole run by mouse, the score, the second screen, a second player, walking away
+//   node tests/browser.mjs play   one whole aim run by mouse, the score, the second screen, a second player, walking away
+//   node tests/browser.mjs pros   the same for Beat the pros (MADE_UP=1 uses made-up rounds even if there is match data)
+//   node tests/browser.mjs still  freezes Beat the pros while two shots are coming, to look at (needs SHOTS)
 //   node tests/browser.mjs away   walking away in the middle, eight times (SLOWER=6 pretends the computer is six times slower)
 //   node tests/browser.mjs soak   40 runs back to back, checking that nothing piles up
 //   node tests/browser.mjs lock   really holds the mouse and gives it back (grabs your pointer for a moment, so run it when nobody is using the computer)
@@ -79,6 +81,7 @@ const HAND = (skill) => `
     document.dispatchEvent(new MouseEvent('mousemove', { movementX: Math.round(-swing(((r.yaw % 65536) + 65536) % 65536, y) / step), movementY: Math.round((r.pitch - p) / step) }));
     if (!!k !== down) { down = !!k; document.dispatchEvent(new MouseEvent(down ? 'mousedown' : 'mouseup', { button: 0 })); }
   }, 8);`;
+const AIM = '[data-mode="aim"]', PROS = '[data-mode="pros"]';
 const wholeRun = async (page, skill, start) => { await page.run(HAND(skill)); await page.click(start); await until('the score', () => page.run(`return m.booth.screen === 'result';`)); };
 
 const STATE = "const r = m.booth.run; return { screen: m.booth.screen, live: r.live, stopped: r.stopped, active: r.active, tick: r.sim.tick, over: r.sim.over, stillFor: Math.round(performance.now() - r.moved), lastFrame: Math.round(performance.now() - r.last), focus: document.hasFocus(), hidden: document.hidden };";
@@ -86,7 +89,7 @@ async function walkAway(game, start) {
   await game.run(`window.before = m.booth.run;`); await game.click(start);
   try { await until('a new run', () => game.run(`const r = m.booth.run; return r !== window.before && r.live && !r.stopped && r.sim.tick > 60;`)); } catch (e) { console.error('The game was in this state:', await game.run(STATE)); throw e; }
   // Playing this run's own inputs again from zero must give its exact score, so nothing came over from the last player.
-  const [now, again] = await game.run(`const { replay, BYTES } = await import('/js/sim.js'), { sim, log } = m.booth.run, copy = replay(sim.seed, log.slice(0, sim.tick * BYTES)); return [sim, copy].map((s) => [s.tick, s.score, s.kills, s.streak]);`);
+  const [now, again] = await game.run(`const { replay, BYTES } = await import('/js/sim.js'), { MODES } = await import('/js/modes.js'), { sim, log } = m.booth.run, copy = replay(sim.seed, log.slice(0, sim.tick * BYTES), MODES[m.booth.mode].make(sim.seed, sim.source)); return [sim, copy].map((s) => [s.tick, s.score, s.kills, s.streak]);`);
   assert.deepEqual(now, again, 'the next player starts from nothing');
   await game.run(`clearInterval(window.hand);`);
   try { await until('the idle screen after somebody walks away', () => game.run(`return m.booth.screen === 'attract';`), 15000); } catch (e) { console.error('The game was in this state:', await game.run(STATE)); throw e; }
@@ -96,7 +99,7 @@ const checks = {
   async play() {
     const game = await open('/', FASTER(4)); await ready(game); await game.shot('1-idle-empty');
     const board = await open('/board.html'); await sleep(500); await board.shot('2-board-empty');
-    await game.run(HAND(0.6)); await game.click('.big');
+    await game.run(HAND(0.6)); await game.click(AIM);
     await until('stage 1', () => game.run(`return m.booth.screen === 'game' && m.booth.run.sim.tick > 700;`)); await game.shot('3-tracking');
     assert.equal(await game.run(`return document.pointerLockElement?.id;`), 'stage', 'the game holds the mouse');
     assert.match(await board.run(`return document.querySelector('#now').textContent;`), /Playing now/); await board.shot('4-board-live');
@@ -109,7 +112,7 @@ const checks = {
     const old = await game.run(`return m.store.board()[0].name;`); await game.click('#rename'); assert.notEqual(await game.run(`return m.store.board()[0].name;`), old, 'a new name is saved');
     await until('the idle screen by itself', () => game.run(`return m.booth.screen === 'attract';`), 15000); assert.match(await game.run(`return document.querySelector('#playing').textContent;`), /best run/); await sleep(1500); await game.shot('8-idle-best');
 
-    await wholeRun(game, 1.2, '.big'); await sleep(300); await game.shot('9-second-score');
+    await wholeRun(game, 1.2, AIM); await sleep(300); await game.shot('9-second-score');
     const two = await game.run(`return { n: m.store.board().length, pots: m.world.pots.size };`); assert.equal(two.n, 2);
     await until('the second screen', () => board.run(`return document.querySelectorAll('#podium li').length === 2;`), 5000);
 
@@ -123,9 +126,41 @@ const checks = {
     console.log('first run', JSON.stringify(one));
   },
 
+  async pros() {
+    const game = await open('/', FASTER(4)); await ready(game); const board = await open('/board.html');
+    const real = await game.run(`return m.pool.real;`); console.log(real ? 'With real rounds' : 'With made-up rounds'); assert.match(await game.run(`return document.querySelector('#rounds').textContent;`), real ? /really won/ : /made-up/);
+    await game.shot('p1-idle'); await game.run(HAND(0.7)); await game.click(PROS);
+    await until('round 1', () => game.run(`return m.booth.screen === 'game' && m.booth.run.sim.tick > 45;`)); await until('a ring closing on the pot', () => game.run(`return m.world.aims.some((r) => r.visible) && m.booth.run.sim.pots.some((p) => p.due - m.booth.run.sim.tick < 50);`)); await game.shot('p2-round-1');
+    await until('the pro to take one', () => game.run(`return m.booth.run.sim.taken > 0 && m.booth.run.sim.kills > 0;`)); await game.shot('p3-taken');
+    // Looking all the way to one side must show an arrow towards the pots on the other.
+    assert.deepEqual(await game.run(`const r = m.booth.run, pot = { due: 1, hp: 1, x: 22, z: 20 }, see = (yaw) => { r.edges({ pots: [pot] }, yaw); return ['#left', '#right'].map((id) => !document.querySelector(id).hidden); }; return [see(16000), see(-16000), see(0)];`), [[false, true], [true, false], [false, false]], 'arrows point at pots you cannot see');
+    assert.match(await board.run(`return document.querySelector('#game').textContent + document.querySelector('#now').textContent;`), /^Beat the pros.*Playing now/); await board.shot('p4-board-live');
+    await until('round 5', () => game.run(`return m.booth.run.sim.at === 4 && m.booth.run.sim.stageTick > 170;`)); await game.shot('p5-round-5');
+    await until('the score', () => game.run(`return m.booth.screen === 'result';`)); await sleep(300); await game.shot('p6-score');
+    const end = await game.run(`const { replay } = await import('/js/sim.js'), { Pros } = await import('/js/pros.js'), [r] = m.store.board('pros'), b = m.store.best('pros'), s = replay(b.seed, b.log, new Pros(b.seed, b.rounds)); return { runs: m.store.board('pros').length, aim: m.store.board('aim').length, score: r.score, again: s.score, kills: s.kills, taken: s.taken, pots: b.rounds.reduce((n, q) => n + q.kills.length, 0), versus: document.querySelector('#versus').textContent, report: r.report };`);
+    assert.equal(end.runs, 1); assert.equal(end.aim, 0, 'each game has its own board'); assert.equal(end.again, end.score, 'the recording gives the same score'); assert.equal(end.kills + end.taken, end.pots, 'every kill goes to somebody'); assert.ok(end.versus.includes(`You ${end.kills}, `));
+    await until('the idle screen by itself', () => game.run(`return m.booth.screen === 'attract';`), 15000); assert.match(await game.run(`return document.querySelector('#playing').textContent;`), /best run of Beat the pros/);
+    await walkAway(game, PROS); assert.equal(await game.run(`return m.store.board('pros').length;`), 1, 'a run somebody left is not saved');
+    await wholeRun(game, 1, AIM); assert.deepEqual(await game.run(`return [m.store.board('pros').length, m.store.board('aim').length];`), [1, 1]);
+    await until('the second screen to follow the game', () => board.run(`return document.querySelector('#game').textContent === 'Aim trainer';`), 5000); await until('the second screen to turn to the other game', () => board.run(`return document.querySelector('#game').textContent === 'Beat the pros';`), 20000);
+    const staff = await open('/staff.html'); await until('both games on the staff page', () => staff.run(`return document.querySelectorAll('#runs tr').length === 2 && document.querySelector('#data').textContent.length > 0;`)); await staff.shot('p7-staff');
+    console.log(JSON.stringify(end));
+  },
+
+  async still() {
+    const game = await open('/'); await ready(game);
+    const shown = await game.run(`const { MODES } = await import('/js/modes.js'), { Demo } = await import('/js/demo.js'), { Run } = await import('/js/run.js'), { rounds: pick, make } = MODES.pros, up = (s) => s.pots.filter((p) => p.due - s.tick > 12 && p.hp > 0);
+      for (let seed = 1; seed < 200; seed++) { const sim = make(seed, pick(seed, m.pool.rounds)), demo = new Demo(seed, 0.4); while (!sim.over && !(sim.at > 1 && up(sim).length > 1 && sim.kills && sim.taken)) sim.step(...demo.next(sim)); if (sim.over) continue;
+        const [a, b] = up(sim), yaw = (p) => Math.atan2(22 - p.x, 36.2 - p.z); if (Math.abs(yaw(a) - yaw(b)) > 0.6) continue;
+        m.booth.run.stop(); document.body.dataset.screen = 'game'; for (const id of ['attract', 'game']) document.querySelector('#' + id).hidden = id !== 'game';
+        const r = new Run(m.world, { sim, feed: () => [0, 0, 0] }, () => {}); r.stop(); r.stopped = false; r.live = true; r.yaw = (yaw(a) + yaw(b)) / 2 * 65536 / (2 * Math.PI); r.pitch = -900; r.advance = () => {}; for (let i = 0; i < 40; i++) m.world.frame(sim, new Map(), 1, 0.016, { yaw: 0, pitch: 0 }); r.frame(); r.stopped = true;
+        return m.world.aims.filter((q) => q.visible).length; } return 0;`);
+    assert.ok(shown > 1, 'two rings on screen'); await sleep(200); await game.shot('still');
+  },
+
   async away() {
     const game = await open('/', FASTER(4)); await ready(game); await game.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOWER ?? 1) });
-    for (let i = 0; i < 8; i++) { await game.run(HAND(1)); await walkAway(game, '.big'); await sleep(200); }
+    for (let i = 0; i < 8; i++) { await game.run(HAND(1)); await walkAway(game, i % 2 ? PROS : AIM); await sleep(200); }
   },
 
   async lock() {
@@ -138,8 +173,8 @@ const checks = {
     const page = await open('/'); await ready(page);
     const RUNS = Number(process.env.RUNS ?? 40), rows = [];
     for (let i = 0; i < RUNS; i += 10) {
-      await page.run(`const { Run } = await import('/js/run.js'), { Demo } = await import('/js/demo.js'); m.booth.run.stop();
-        for (let i = 0; i < 10; i++) { const demo = new Demo(i, 1), r = new Run(m.world, { seed: 100 + i % 3, feed: (s) => demo.next(s) }, () => {}); while (!r.sim.over) { r.step(); if (r.sim.tick % 30 === 0) m.world.frame(r.sim, r.prev, 1, 0.05, { yaw: 0, pitch: 0 }); } r.stop(); await new Promise((d) => setTimeout(d)); }`);
+      await page.run(`const { Run } = await import('/js/run.js'), { Demo } = await import('/js/demo.js'), { MODES } = await import('/js/modes.js'); m.booth.run.stop();
+        for (let i = 0; i < 10; i++) { const demo = new Demo(i, 1), mode = MODES[i % 2 ? 'pros' : 'aim'], seed = 100 + i % 3, r = new Run(m.world, { sim: mode.make(seed, mode.rounds(seed, m.pool.rounds)), feed: (s) => demo.next(s) }, () => {}); while (!r.sim.over) { r.step(); if (r.sim.tick % 30 === 0) m.world.frame(r.sim, r.prev, 1, 0.05, { yaw: 0, pitch: 0 }); } r.stop(); await new Promise((d) => setTimeout(d)); }`);
       await page.send('HeapProfiler.collectGarbage');
       rows.push(await page.run(`const g = m.world.renderer.info.memory; return { runs: ${i + 10}, heapMB: +(performance.memory.usedJSHeapSize / 1e6).toFixed(1), shapes: g.geometries, textures: g.textures, objects: m.world.scene.children.length, elements: document.querySelectorAll('*').length };`));
     }
@@ -163,7 +198,8 @@ async function stop(code) {
   if (stopping) return; stopping = true;
   server.kill(); send('Browser.close').catch((e) => console.error('Closing the browser:', e.message)); // killing it would miss the processes Edge starts by itself
   const gone = new Promise((r) => { ws.onclose = r; }); await Promise.race([gone, sleep(5000)]); await sleep(500);
-  rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }); process.exit(code);
+  for (let i = 0; ; i++) { try { rmSync(profile, { recursive: true, force: true }); break; } catch (e) { if (i === 40) { console.error('Left behind, because the browser still had it open:', profile, e.code); break; } await sleep(250); } }
+  process.exit(code);
 }
 setTimeout(() => { console.error(`${what}: FAILED, still not done after ${LIMIT} seconds`); stop(1); }, LIMIT * 1000);
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(signal, () => stop(1));

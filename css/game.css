@@ -3,11 +3,13 @@ html, body { overflow: hidden; user-select: none; }
 #attract, #game, #result { position: fixed; inset: 0; }
 
 /* Idle screen */
-#attract { cursor: pointer; background: linear-gradient(90deg, rgba(8, 30, 32, .72), rgba(8, 30, 32, .12) 58%, rgba(8, 30, 32, .5)); }
+#attract { cursor: pointer; background: linear-gradient(90deg, rgba(8, 30, 32, .84), rgba(8, 30, 32, .7) 34%, rgba(8, 30, 32, .1) 64%, rgba(8, 30, 32, .5)); }
 .title { position: absolute; left: 6vw; top: 50%; transform: translateY(-50%); }
 .title h1 { font-size: clamp(64px, 11vw, 176px); }
 .title p { margin: 20px 0 32px; font-size: clamp(20px, 1.9vw, 30px); }
-.big { height: 76px; padding: 0 40px; font-size: 28px; }
+.big { height: 76px; padding: 0 32px; font-size: 28px; }
+.pick { display: grid; grid-template-columns: auto minmax(0, 330px); gap: 16px 24px; align-items: center; justify-content: start; }
+.title .pick p { margin: 0; font-size: 18px; line-height: 1.35; }
 .title #problem { margin: 20px 0 0; font-size: 18px; color: var(--bad); }
 #tops { position: absolute; right: 4vw; bottom: 8vh; width: min(400px, 34vw); padding: 20px 24px 8px; border-radius: 10px; background: rgba(12, 24, 23, .86); }
 #tops li { display: grid; grid-template-columns: 20px 28px minmax(0, 1fr) auto; gap: 12px; align-items: center; height: 52px; border-top: 1px solid var(--line); }
@@ -36,8 +38,19 @@ html, body { overflow: hidden; user-select: none; }
 #streak { width: 150px; }
 #streak i { background: var(--gold); }
 #time { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); font-size: 52px; line-height: 1; font-weight: 700; }
+#duel { position: absolute; left: 50%; top: 84px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 480px; margin-left: -240px; font-size: 24px; font-weight: 600; }
+#duel b { margin: 0 6px; font-size: 34px; }
+#us { text-align: right; color: #ffc9a8; }
+#pro { color: #a9e2ff; }
+#them { display: inline-block; }
+#them::first-letter { text-transform: uppercase; }
+.edge { position: absolute; top: 50%; width: 36px; height: 72px; margin-top: -36px; background: #6fd0ff; animation: edge .5s infinite alternate; }
+#left { left: 32px; clip-path: polygon(100% 0, 0 50%, 100% 100%, 100% 72%, 45% 50%, 100% 28%); }
+#right { right: 32px; clip-path: polygon(0 0, 100% 50%, 0 100%, 0 72%, 55% 50%, 0 28%); }
+@keyframes edge { to { opacity: .45; } }
 #stages { position: absolute; right: 32px; top: 34px; display: flex; gap: 8px; }
 #stages li { flex: none; width: 104px; font-weight: 600; opacity: .7; }
+#stages.short li { width: 36px; }
 #stages li.on { opacity: 1; }
 #stages i { display: block; height: 6px; margin-top: 6px; background: #fff; border-radius: 2px; transform: scaleX(0); transform-origin: left; }
 #stages li.on i { background: var(--clay); }
@@ -50,6 +63,7 @@ html, body { overflow: hidden; user-select: none; }
 #points { position: absolute; left: calc(50% + 48px); top: calc(50% - 14px); font-size: 22px; font-weight: 700; }
 #points div { animation: points 1s forwards; }
 #points .crit { color: #a6f08a; }
+#points .taken { color: #a9e2ff; }
 #points .gold { color: var(--gold); font-size: 32px; }
 @keyframes points { 0% { transform: scale(1.3); } 12% { transform: none; } 70% { opacity: 1; } 100% { opacity: 0; } }
 #struck { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(200, 40, 20, .55)); }
@@ -67,6 +81,7 @@ html, body { overflow: hidden; user-select: none; }
 @keyframes ready { from { pointer-events: none; } 99% { pointer-events: none; } } /* so frantic clicking at the end can't start another run */
 #where { font-size: 24px; color: var(--mid); }
 #final { font-size: clamp(72px, 11vw, 128px); line-height: 1; font-weight: 700; letter-spacing: -.015em; color: var(--clay); }
+#versus { font-size: 28px; font-weight: 600; }
 #you { display: flex; align-items: center; gap: 16px; margin-top: 20px; }
 #you p { color: var(--mid); line-height: 1.2; }
 #you b { font-size: 28px; line-height: 1.2; font-weight: 600; }

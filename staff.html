@@ -16,7 +16,8 @@
     <label>Sound <input type="range" id="volume" min="0" max="1" step="0.05"><output id="volumeout"></output></label>
     <p>Used from the next run on.</p>
   </section>
-  <section><h2>Today’s board</h2>
+  <section><h2>Match data</h2><p id="data"></p></section>
+  <section><h2>Today’s boards</h2>
     <div class="row"><button class="btn small" id="save">Download all scores</button><button class="btn small" id="fresh">Start an empty board</button></div>
     <p>A new board starts by itself at midnight. Starting an empty one deletes nothing.</p>
     <table><tbody id="runs"></tbody></table><p id="none" hidden>No scores yet.</p>

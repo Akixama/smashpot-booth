@@ -126,7 +126,7 @@ export class Sim {
   constructor(seed) {
     this.seed = seed; this.findMap();
     this.spawnRnd = rng(seed ^ 0x9e3779b9); this.shotRnd = rng(seed ^ 0x2545f491);
-    this.tick = 0; this.over = false; this.events = [];
+    this.tick = 0; this.length = RUN_TICKS; this.over = false; this.events = [];
     this.score = 0; this.kills = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.bonus = 0;
     this.yaw = 0; this.pitch = 0; this.wait = 0;
     this.pots = []; this.spines = []; this.queue = []; this.wave = 0; this.waveTick = 0; this.spawnWait = 0; this.nextId = 1;
@@ -158,6 +158,8 @@ export class Sim {
   get stage() { return Math.min(STAGES - 1, Math.floor(this.tick / STAGE_TICKS)); }
   get stageTick() { return this.tick - this.stage * STAGE_TICKS; }
   get tool() { return TOOLS[this.stage]; }
+  get part() { return this.stage; }
+  get parts() { return TOOLS.map((t, i) => ({ name: t.skill, tip: t.tip, from: i * STAGE_TICKS, ticks: STAGE_TICKS })); }
   get mult() { return Math.min(4, 1 + Math.floor(this.streak / 6) * 0.5); }
 
   step(keys, yaw, pitch) {
@@ -167,19 +169,22 @@ export class Sim {
     if (this.stageTick === 0) this.startStage();
     if (this.stageTick >= BREAK) {
       this.shoot(keys);
-      if (this.stage === 2) this.runPeeks(); else this.runWaves();
+      this.direct();
     }
     for (const p of this.pots) this.movePot(p);
     this.moveSpines();
     this.pots = this.pots.filter((p) => p.hp > 0 && !p.gone);
     if (this.streakLeft > 0 && --this.streakLeft === 0) this.streak = 0;
-    if (++this.tick >= RUN_TICKS) this.finish();
+    if (++this.tick >= this.length) this.finish();
   }
+
+  // Decides what comes up next.
+  direct() { if (this.stage === 2) this.runPeeks(); else this.runWaves(); }
 
   startStage() {
     for (const p of this.pots) this.events.push({ t: 'left', type: p.type, x: p.x, y: p.y, z: p.z });
     this.pots = []; this.spines = []; this.queue = []; this.wave = 0; this.waveTick = 0; this.spawnWait = 0; this.wait = 0; this.switchFrom = null;
-    this.events.push({ t: 'stage', n: this.stage });
+    this.events.push({ t: 'stage', n: this.part });
   }
 
   finish() {
@@ -406,8 +411,8 @@ export function packTick(view, i, keys, yaw, pitch) {
 export function readTick(view, i) {
   return [view.getUint8(i * BYTES), view.getUint16(i * BYTES + 1, true), view.getInt16(i * BYTES + 3, true)];
 }
-export function replay(seed, bytes) {
-  const sim = new Sim(seed), view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+export function replay(seed, bytes, sim = new Sim(seed)) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (let i = 0; i < Math.floor(bytes.byteLength / BYTES) && !sim.over; i++) sim.step(...readTick(view, i));
   return sim;
 }

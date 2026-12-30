@@ -1,6 +1,6 @@
 // One run on screen: takes the inputs, steps the game 60 times a second and draws in between.
 // The idle screen uses the same thing with a recording or the demo player instead of a mouse.
-import { Sim, FIRE, TICK, RUN_TICKS, STAGE_TICKS, STREAK_TICKS, BREAK, TOOLS, BYTES, MAX_PITCH, packTick } from './sim.js';
+import { FIRE, TICK, STAND, STREAK_TICKS, BREAK, BYTES, MAX_PITCH, packTick } from './sim.js';
 import { sfx } from './sound.js';
 
 const $ = (s) => document.querySelector(s), UNIT = Math.PI * 2 / 65536;
@@ -12,10 +12,10 @@ let locked = false; // whether this browser has ever let us hold the mouse
 
 export class Run {
   // feed(sim, tick) gives [keys, yaw, pitch]. Leave it out for a person with a mouse.
-  constructor(world, { seed, feed = null, sens = 1, tell = null }, done) {
+  constructor(world, { sim, feed = null, sens = 1, tell = null }, done) {
     Object.assign(this, { world, feed, sens, tell, done, live: !feed, free: false, stopped: false });
     if (this.live) this.lock(); // first, because browsers only allow it for a moment after the click
-    this.sim = new Sim(seed); this.log = new Uint8Array(RUN_TICKS * BYTES); this.view = new DataView(this.log.buffer);
+    this.sim = sim; this.log = new Uint8Array(sim.length * BYTES); this.view = new DataView(this.log.buffer);
     this.yaw = 0; this.pitch = -600; this.fire = false; this.tap = false;
     this.prev = new Map(); this.from = { yaw: 0, pitch: 0 }; this.clock = 0; this.last = performance.now(); this.lead = this.live ? COUNT : 0; this.count = 0;
     this.moved = this.last; this.off = []; this.shown = {};
@@ -74,7 +74,7 @@ export class Run {
     this.from.yaw = s.yaw; this.from.pitch = s.pitch; this.prev.clear(); for (const p of s.pots) this.prev.set(p.id, { x: p.x, y: p.y, z: p.z });
     s.step(keys, yaw, pitch);
     for (const e of s.events) this.react(e);
-    if (this.live && n % 12 === 0) this.tell?.({ score: s.score, left: Math.ceil((RUN_TICKS - s.tick) / TICK) });
+    if (this.live && n % 12 === 0) this.tell?.({ score: s.score, left: Math.ceil((s.length - s.tick) / TICK) });
   }
 
   sound(name) { if (this.live) sfx(name); }
@@ -90,6 +90,7 @@ export class Run {
       case 'burst': w.puff(e.x, e.y + 0.2, e.z, '#5b3a24', 14, 2); break; // small, because it happens right in front of you
       case 'thud': w.puff(e.x, e.y, e.z, '#cfe6a0', 4); break;
       case 'fled': w.puff(e.x, e.y + 0.3, e.z, '#ffc53d', 20, 4); break;
+      case 'taken': w.taken(e); this.sound('taken'); this.points({ points: `${e.by} got it`, type: 'taken' }); break;
       case 'struck': w.shake = Math.max(w.shake, e.big ? 0.7 : 0.4); again($('#struck')); if (e.lost >= 6) { $('#lost').textContent = 'Streak lost'; again($('#lost')); } this.sound('struck'); break;
       case 'stage': this.banner(e.n); this.sound('stage'); break;
       case 'wave': case 'over': break;
@@ -98,20 +99,21 @@ export class Run {
   }
 
   banner(n) {
-    $('#tool b').textContent = TOOLS[n].skill; $('#tool span').textContent = TOOLS[n].tip; again($('#tool'));
+    const p = this.sim.parts[n]; $('#tool b').textContent = p.name; $('#tool span').textContent = p.tip; again($('#tool'));
     document.querySelectorAll('#stages li').forEach((li, i) => { li.classList.toggle('on', i === n); li.classList.toggle('past', i < n); });
   }
 
   points(e) {
-    const box = $('#points'), d = document.createElement('div'); d.textContent = `+${e.points}`; d.className = e.type === 'gold' ? 'gold' : e.plant ? 'crit' : '';
+    const box = $('#points'), d = document.createElement('div'); d.textContent = e.type === 'taken' ? e.points : `+${e.points}`; d.className = ['gold', 'taken'].includes(e.type) ? e.type : e.plant ? 'crit' : '';
     box.prepend(d); while (box.children.length > 4) box.lastChild.remove(); setTimeout(() => d.remove(), 1000);
   }
 
   reset() {
     for (const id of ['#points', '#count', '#lost']) $(id).textContent = '';
     for (const id of ['#struck', '#lost', '#tool']) $(id).classList.remove('go');
-    $('#cross').classList.remove('hit', 'crit'); $('#paused').hidden = true;
-    $('#stages').innerHTML = TOOLS.map((t) => `<li>${t.skill}<i></i></li>`).join(''); this.bars = [...document.querySelectorAll('#stages i')];
+    $('#cross').classList.remove('hit', 'crit'); $('#paused').hidden = $('#left').hidden = $('#right').hidden = true;
+    this.parts = this.sim.parts; const duel = this.sim.rounds?.[0]; $('#duel').hidden = !duel; $('#them').textContent = duel?.team ?? '';
+    $('#stages').className = duel ? 'short' : ''; $('#stages').innerHTML = this.parts.map((p, i) => `<li>${duel ? i + 1 : p.name}<i></i></li>`).join(''); this.bars = [...document.querySelectorAll('#stages i')];
   }
   set(id, text) { if (this.shown[id] !== text) { this.shown[id] = text; $(id).textContent = text; } }
 
@@ -122,11 +124,19 @@ export class Run {
     const yaw = this.live ? this.yaw : this.from.yaw + swing(this.from.yaw, s.yaw) * a, pitch = this.live ? this.pitch : this.from.pitch + (s.pitch - this.from.pitch) * a;
     this.world.frame(s, this.prev, a, dt, { yaw: yaw * UNIT, pitch: pitch * UNIT });
     if (!this.live) return;
-    const left = Math.max(0, Math.ceil((RUN_TICKS - s.tick) / TICK));
+    const left = Math.max(0, Math.ceil((s.length - s.tick) / TICK));
     this.set('#time', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`); this.set('#score', s.score.toLocaleString('en-US')); this.set('#mult', s.mult > 1 ? `x${s.mult}` : '');
     $('#streak i').style.transform = `scaleX(${s.streakLeft / STREAK_TICKS})`;
-    this.bars.forEach((b, i) => { b.style.transform = `scaleX(${Math.max(0, Math.min(1, (s.tick - i * STAGE_TICKS) / STAGE_TICKS))})`; });
+    this.bars.forEach((b, i) => { b.style.transform = `scaleX(${Math.max(0, Math.min(1, (s.tick - this.parts[i].from) / this.parts[i].ticks))})`; });
+    if (s.rounds) this.edges(s, yaw);
+    if (s.rounds) { this.set('#us b', String(s.kills)); this.set('#pro b', String(s.taken)); }
     $('#cross').classList.toggle('wait', !s.over && s.stageTick < BREAK);
+  }
+
+  // Points to pots that are off the side of the screen.
+  edges(s, yaw) {
+    const cam = this.world.camera, half = Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) / UNIT, off = s.pots.filter((p) => p.due && p.hp > 0).map((p) => swing(yaw, Math.atan2(STAND.x - p.x, STAND.z - p.z) / UNIT));
+    $('#left').hidden = !off.some((d) => d > half); $('#right').hidden = !off.some((d) => d < -half);
   }
 
   stop() { this.stopped = true; for (const f of this.off) f(); if (document.pointerLockElement) document.exitPointerLock(); }
