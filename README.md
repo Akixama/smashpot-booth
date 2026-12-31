@@ -3,8 +3,16 @@
 Two quick aim games for event booths. They take one mouse and no explaining. When a run ends you get a score, a place on
 today's board, and four numbers about your aim.
 
-**[Play it in your browser](https://akixama.github.io/smashpot-booth/)**. You need a mouse. The online version uses made-up
-rounds.
+**[Play it in your browser](https://akixama.github.io/smashpot-booth/)** ·
+**[Watch the film](https://youtu.be/xc0Ta4x7MyI)** (2 minutes 19) ·
+**[How Junie built the live race](docs/junie.md)**
+
+You need a mouse. The online version uses made-up rounds.
+
+Made for the Cloud9 x JetBrains "Sky's The Limit" hackathon, Category 3: Event Mini Game. Junie, the coding agent in
+JetBrains IDEs, planned and wrote the live race against today's best run, in WebStorm. You can read
+[its plan](.junie/plans/race-todays-best.md), [the code](js/race.js) and
+[what the review changed](docs/junie.md#3-review-it-like-anybodys-code).
 
 **Beat the pros** takes about a minute. It replays seven rounds that Cloud9 really won. Each pot stands for one kill: it
 pops up in time with the real round, a blue ring closes on it, and when the ring touches it the pro takes the shot.
@@ -20,6 +28,18 @@ it first and the kill is yours.
 In both games you race today's best run. The game shows how far ahead or behind you are while you play.
 
 ![Racing today's best run in a made-up round](docs/race.jpg)
+
+## Check it in 30 seconds
+
+With [Node.js](https://nodejs.org) 22 or newer. There is nothing to install.
+
+```
+git clone https://github.com/Akixama/smashpot-booth
+cd smashpot-booth
+npm test
+```
+
+All 48 tests should pass. They cover the game, the scores, the match data tool and the live race.
 
 ## Start it
 
