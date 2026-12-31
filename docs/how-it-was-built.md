@@ -2,9 +2,9 @@
 
 ## Who did what
 
-Akixama chose the game, decided what this edition should be, and directs and reviews the work. Claude Code, an AI coding
-agent, wrote most of the code and the tests under that direction. Commits it worked on carry its name as co-author.
-Junie, the JetBrains agent, planned and wrote the live race against today's best run.
+Akixama built this edition with AI coding agents: chose the game, made the design decisions, and directed and reviewed
+the work. The agents were Junie, from JetBrains, which planned and wrote the live race against today's best run, and
+Claude Code for the other parts of the game.
 
 This edition grew out of Smashpot, a full first-person shooter by the same author from December 2026. The look, the 3D
 drawing code and the idea of a repeatable game core come from there. The three aim tests, the mouse-only controls, the

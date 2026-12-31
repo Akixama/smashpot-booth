@@ -11,11 +11,10 @@ they are, and the score card says who won and by how much.
 
 ## Who did what
 
-| Who         | Part                                                                                    |
-|-------------|-----------------------------------------------------------------------------------------|
-| Akixama     | Directed the project, ran the Junie session in WebStorm and gave the go-ahead to build  |
-| Junie       | Read the code, planned the feature, wrote it and its tests, and ran the checks          |
-| Claude Code | Drafted the two messages to Junie, reviewed the plan and the code, and made a final fix |
+| Who     | Part                                                                                                                                                                                   |
+|---------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Akixama | Directed the project, ran the Junie session in WebStorm and gave the go-ahead to build. Used Claude Code to draft the two messages, review the plan and the code, and make a final fix |
+| Junie   | Read the code, planned the feature, wrote it and its tests, and ran the checks                                                                                                         |
 
 Two agents on one feature sounds like too many. It worked because they had different jobs: one built, and the other only
 looked for faults.
@@ -54,12 +53,12 @@ again.
 
 All the tests passed, and the review still found things to change:
 
-| What the review found                                             | Who fixed it | What changed                                                          |
-|-------------------------------------------------------------------|--------------|-----------------------------------------------------------------------|
-| If the race broke, it disappeared without a word                  | Junie        | Three errors that were swallowed are now logged. The player plays on. |
-| The live line was too small to read against the sky               | Junie        | 16 pixels became 24, on a dark background                             |
-| "Win — 14,299 points ahead of Velvet Mint" is a mouthful          | Junie        | "You beat Velvet Mint by 14,299"                                      |
-| A replay that ended on the wrong score still disappeared silently | Claude Code  | It is logged too, with a test                                         |
+| What the review found                                             | Who fixed it              | What changed                                                          |
+|-------------------------------------------------------------------|---------------------------|-----------------------------------------------------------------------|
+| If the race broke, it disappeared without a word                  | Junie                     | Three errors that were swallowed are now logged. The player plays on. |
+| The live line was too small to read against the sky               | Junie                     | 16 pixels became 24, on a dark background                             |
+| "Win — 14,299 points ahead of Velvet Mint" is a mouthful          | Junie                     | "You beat Velvet Mint by 14,299"                                      |
+| A replay that ended on the wrong score still disappeared silently | Akixama, with Claude Code | It is logged too, with a test                                         |
 
 The size of the text only showed up in a picture of the game. No test would have caught it, so Junie added one that
 measures it.
